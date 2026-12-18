@@ -12,6 +12,24 @@ export const revalidate = 3600;
 const SITE_URL = "https://zlecoklejanie.pl";
 const OG_IMAGE = `${SITE_URL}/img/og-image.png`;
 
+const warsawCases = [
+  {
+    studio: "W&A Car Wrap and Detailing",
+    slug: "w-a-car-wrap-and-detailing",
+    projects: [
+      { car: "BMW i7", scope: "Bezbarwna folia PPF na całe nadwozie." },
+      { car: "Porsche 911", scope: "Folia PPF na przód auta (Full Front) i powłoka ceramiczna." },
+    ],
+  },
+  {
+    studio: "Hiline Wrap & Detailing",
+    slug: "hiline-wrap-detailing",
+    projects: [
+      { car: "Mercedes GLC", scope: "Matowa folia ochronna PPF CarbonQ Armor." },
+    ],
+  },
+];
+
 export async function generateStaticParams() {
   const all = await getCatalogStudios();
   return stronyMiast(all).map((c) => ({ miasto: c.slug }));
@@ -71,6 +89,11 @@ export default async function MiastoPage({
   const dostepne = uslugi.filter((u) => u.count > 0).map((u) => u.label);
   const cenniki = city.cennik ? linkiCennikow(city.cennik.slug) : [];
   const inneMiasta = strony.filter((c) => c.slug !== city.slug && c.lokalne.length > 0).slice(0, 12);
+  const warsawPortfolio = city.slug === "warszawa"
+    ? warsawCases.filter(({ slug }) =>
+        [...inCity, ...city.blisko].some((studio) => studio.slug === slug)
+      )
+    : [];
 
   const breadcrumbLd = {
     "@context": "https://schema.org",
@@ -160,6 +183,38 @@ export default async function MiastoPage({
                 <StudioCard key={s.id} s={s} km={s.km} />
               ))}
             </div>
+          </section>
+        )}
+
+        {warsawPortfolio.length > 0 && (
+          <section aria-labelledby="realizacje-warszawa" className="mt-12">
+            <h2 id="realizacje-warszawa" className="text-xl font-bold">
+              Realizacje studiów z Warszawy i okolic
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm text-brand-chrom">
+              Przykłady z portfolio wykonawców pomagają porównać zakres prac:
+              Full Front zabezpiecza przód auta, a Full Body obejmuje całe nadwozie.
+            </p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {warsawPortfolio.map(({ studio, slug, projects }) => (
+                <article key={slug} className="rounded-2xl border border-brand-border bg-brand-grafit-light p-5">
+                  <h3 className="font-semibold">{studio}</h3>
+                  <ul className="mt-2 space-y-2 text-sm text-brand-chrom">
+                    {projects.map(({ car, scope }) => (
+                      <li key={car}><strong className="text-brand-kosc">{car}:</strong> {scope}</li>
+                    ))}
+                  </ul>
+                  <Link href={`/wykonawca/${slug}`} className="mt-3 inline-block text-sm text-brand-lime underline">
+                    Zobacz profil {studio}
+                  </Link>
+                </article>
+              ))}
+            </div>
+            {warsawPortfolio.some(({ slug }) => slug === "hiline-wrap-detailing") && (
+              <p className="mt-3 text-xs text-brand-chrom">
+                Hiline to studio założyciela ZlecOklejanie.pl.
+              </p>
+            )}
           </section>
         )}
 
