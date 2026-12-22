@@ -13,7 +13,7 @@ Kontekst biznesowy i zasady: `../CLAUDE.md` (folder nadrzędny). Ten plik = jak 
 
 - Tabele: `landing_leads`, `orders`, `studios`, `designers`, `quotes`, `notifications`, `order_assignments`, `profiles`.
 - Migracje w `supabase/migrations/` (ostatnie: 024a/024b/024c/025 — słownik usług); przed nową sprawdzić numer; funkcja `get_order_contact` (SECURITY DEFINER) do wymiany kontaktu po zatwierdzeniu.
-- **`profiles` = UNRESTRICTED** — włączyć RLS przed uruchomieniem Auth dla użytkowników. Otwarty punkt RODO (art. 32).
+- `profiles`: RLS włączone (sprawdzone na produkcji 22.12.2026). `role`, `email`, `verified*` zmienia tylko admin albo service role (trigger `trg_profiles_chron_pola`, 035). Nowe konto zawsze dostaje `client` — rolę ustawiaj jawnie po `createUser`, nigdy przez metadane.
 - **Nieodwracalne operacje** (DELETE, TRUNCATE, DROP): Claude przygotowuje SQL w bloku `BEGIN; ... COMMIT;` z komentarzem co robi, Wojtek uruchamia sam w SQL Editorze. Nigdy nie wykonywać automatycznie.
 
 ## Panele
