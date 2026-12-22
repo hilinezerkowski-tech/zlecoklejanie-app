@@ -163,6 +163,8 @@ export async function autoPrzypiszZlecenie(
       studioIds: decyzja.studia.map((s) => s.id),
       adminId: null,
       force: false,
+      // Klient najpierw dostaje potwierdzenie zapytania — mail o wykonawcach wysyła potem /api/lead-alert.
+      powiadomKlienta: false,
     });
     if (!res.ok) return wyjatek(`przypisanie odrzucone: ${res.error}`);
 

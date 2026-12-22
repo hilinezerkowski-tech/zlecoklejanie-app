@@ -11,6 +11,7 @@ import {
 import { autoOnboardLead, type AutoOnboardResult } from "@/lib/onboarding";
 import { ETYKIETA_FLAGI, filtrujZgloszenie, type OcenaZgloszenia } from "@/lib/automation/filtr-zgloszen";
 import { automatZgloszenia, type WynikZgloszenia } from "@/lib/automation/auto-przypisanie";
+import { sendClientAssignedEmail } from "@/lib/notify-client-assigned";
 import { czyAutoPrzypisanie } from "@/lib/automation/ustawienia";
 
 // Automat (Etap 7) przypisuje studia i wysyła im maile w tym samym wywołaniu — dajemy zapas.
@@ -334,6 +335,11 @@ export async function POST(req: NextRequest) {
         log: { event: "lead_autoreply", recipientRole: "lead", leadId: lead.id },
       }
     );
+  }
+
+  // ---- 3. Automat przypisał studia → klient dowiaduje się, kto dostał zlecenie ----
+  if (automat?.etap === "zlecenie" && automat.wynik.przypisano) {
+    await sendClientAssignedEmail(admin, automat.orderId, automat.wynik.studia.map((s) => s.id));
   }
 
   return NextResponse.json({

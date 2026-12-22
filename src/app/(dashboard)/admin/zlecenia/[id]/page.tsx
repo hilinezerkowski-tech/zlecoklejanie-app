@@ -180,6 +180,7 @@ export default async function OrderDetailPage({
   const eventLabels: Record<string, string> = {
     assigned: "Nowe zlecenie do wyceny",
     assigned_resend: "Nowe zlecenie do wyceny (wysłane ponownie)",
+    assigned_client: "Kto dostał zlecenie (do klienta)",
     quoted: "Nowa oferta od studia",
     chosen_studio: "Klient wybrał ofertę",
     chosen_client: "Potwierdzenie wyboru studia",
