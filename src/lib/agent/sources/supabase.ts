@@ -203,6 +203,21 @@ export async function fetchPendingStudioCards(admin: SupabaseClient): Promise<Ag
     .order("created_at", { ascending: true });
 
   const rows = (data ?? []) as unknown as PendingStudioRow[];
+  if (rows.length === 0) return [];
+
+  // Powód, dla którego automat nie aktywował studia — ostatni wpis na studio.
+  const { data: log } = await admin
+    .from("admin_actions")
+    .select("entity_id, error")
+    .eq("entity", "automation")
+    .eq("action", "auto_aktywacja")
+    .eq("result", "error")
+    .in("entity_id", rows.map((s) => s.id))
+    .order("created_at", { ascending: false });
+  const powodAutomatu = new Map<string, string>();
+  for (const r of (log ?? []) as { entity_id: string; error: string | null }[]) {
+    if (!powodAutomatu.has(r.entity_id) && r.error) powodAutomatu.set(r.entity_id, r.error);
+  }
 
   return rows.map((s) => {
     const isFreelancer = s.provider_type === "freelancer";
@@ -221,11 +236,14 @@ export async function fetchPendingStudioCards(admin: SupabaseClient): Promise<Ag
       s.instagram ? `Instagram: @${s.instagram}` : s.website ? `WWW: ${s.website}` : "Portfolio: brak",
       `Kontakt: ${[s.profile?.email, s.profile?.phone].filter(Boolean).join(", ") || "brak"}`,
       missing.length > 0 ? `Braki w profilu: ${missing.join(", ")}` : "Profil kompletny",
+      ...(powodAutomatu.has(s.id) ? [`Automat nie aktywował: ${powodAutomatu.get(s.id)}`] : []),
     ];
 
     const suggestion =
       hasPortfolio && hasSpecializations
-        ? "Profil wygląda kompletnie — aktywuj konto."
+        ? powodAutomatu.has(s.id)
+          ? "Sprawdź powód, dla którego automat nie aktywował konta — potem aktywuj albo odrzuć."
+          : "Profil wygląda kompletnie — aktywuj konto."
         : "Brak portfolio albo zaznaczonych usług — poproś o uzupełnienie przed aktywacją.";
 
     const actions: AgentCard["actions"] = [];

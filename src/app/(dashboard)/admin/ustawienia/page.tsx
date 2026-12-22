@@ -2,12 +2,14 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scalUstawieniaSla } from "@/lib/sla";
 import { SlaForm } from "./sla-form";
+import { AktywacjaForm } from "./aktywacja-form";
 import { AutomatForm } from "./automat-form";
 import { PunktyForm } from "./punkty-form";
 import { KLUCZ_PLATNE_WYCENY, KLUCZ_PUNKTY, oczyscUstawieniaPunktow } from "@/lib/punkty";
 import { p24Konfiguracja, testDostepu } from "@/lib/p24";
 import {
   DOMYSLNE_PROMIENIE,
+  KLUCZ_AUTO_AKTYWACJA,
   KLUCZ_AUTO_PRZYPISANIE,
   KLUCZ_PROMIENIE,
   oczyscPromienie,
@@ -29,7 +31,7 @@ export default async function UstawieniaPage() {
     adminDb
       .from("app_settings")
       .select("key, value")
-      .in("key", ["sla", "auto_podmiana", KLUCZ_AUTO_PRZYPISANIE, KLUCZ_PROMIENIE, KLUCZ_PLATNE_WYCENY, KLUCZ_PUNKTY]),
+      .in("key", ["sla", "auto_podmiana", KLUCZ_AUTO_AKTYWACJA, KLUCZ_AUTO_PRZYPISANIE, KLUCZ_PROMIENIE, KLUCZ_PLATNE_WYCENY, KLUCZ_PUNKTY]),
     // Czy migracja 033 jest odpalona (tabela punkty_studia istnieje).
     adminDb.from("punkty_studia").select("studio_id", { head: true, count: "exact" }),
   ]);
@@ -52,6 +54,11 @@ export default async function UstawieniaPage() {
       <h1 className="text-2xl font-bold mb-8">Ustawienia</h1>
 
       <AutomatForm autoPrzypisanie={wlaczona(KLUCZ_AUTO_PRZYPISANIE)} promienie={promienie} />
+
+      <AktywacjaForm
+        autoAktywacja={wlaczona(KLUCZ_AUTO_AKTYWACJA)}
+        autoPrzypisanie={wlaczona(KLUCZ_AUTO_PRZYPISANIE)}
+      />
 
       <SlaForm sla={sla} autoPodmiana={autoPodmiana} />
 

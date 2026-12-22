@@ -7,8 +7,9 @@
  *
  * ROZWIĄZANIE: /api/lead-alert woła tę funkcję dla leadów `studio` i `grafik`.
  * Konto powstaje od razu, ale ze statusem `pending` — wykonawca może się
- * zalogować i uzupełnić profil, a zlecenia dostaje dopiero po ręcznej
- * aktywacji przez admina (/admin/studia?status=pending → „Aktywuj").
+ * zalogować i uzupełnić profil, a zlecenia dostaje dopiero po aktywacji:
+ * automatycznej (studio z kompletem danych, automation/aktywacja-studia.ts,
+ * przełącznik w /admin/ustawienia) albo ręcznej (/admin/studia?status=pending).
  * Lista przypisań w zleceniu filtruje po status='active', więc konto
  * oczekujące nie dostanie żadnego zapytania.
  *
@@ -26,6 +27,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { APP_URL, emailLayout, escapeHtml, isValidEmail, sendEmail } from "@/lib/email";
 import { adresZKodem } from "@/lib/kod-pocztowy";
+import { sprobujAktywowac, type WynikAktywacji } from "@/lib/automation/aktywacja-studia";
 import { mapLandingCheckboxy, maUslugeCore, ustawUKlienta } from "@/lib/uslugi";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -36,6 +38,9 @@ export type AutoOnboardResult = {
   welcomeSent?: boolean;
   /** Powód pominięcia — trafia do maila z alertem dla admina. */
   reason?: string;
+  /** Tylko studio: wynik automatycznej aktywacji. */
+  aktywacja?: WynikAktywacji;
+  studioId?: string;
 };
 
 type LeadRow = {
@@ -164,11 +169,13 @@ export async function autoOnboardLead(
   if (kind === "studio") {
     const { instagram, website } = splitPortfolio(p.instagram);
 
+    const adres = adresZKodem(p.miasto, p.kod_pocztowy) || null;
+
     const { error: studioErr } = await admin.from("studios").upsert(
       {
         id: userId,
         business_name: name,
-        address: adresZKodem(p.miasto, p.kod_pocztowy) || null,
+        address: adres,
         instagram,
         website,
         services: uslugi.services,
@@ -179,20 +186,37 @@ export async function autoOnboardLead(
     );
     if (studioErr) return { done: false, kind, reason: `studios: ${studioErr.message}` };
 
+    const aktywacja = await sprobujAktywowac(admin, {
+      id: userId,
+      nazwa: name,
+      adres,
+      instagram,
+      website,
+      services: uslugi.services,
+      telefon: p.telefon?.trim() || null,
+    });
+    const aktywne = aktywacja.stan === "aktywowano";
+
     const url = await loginLink(admin, email, "/studio/profil");
     const welcomeSent = await sendEmail(
       email,
-      "Twoje konto na ZlecOklejanie.pl — uzupełnij profil",
+      aktywne
+        ? "Twoje konto na ZlecOklejanie.pl jest aktywne"
+        : "Twoje konto na ZlecOklejanie.pl — uzupełnij profil",
       emailLayout({
-        title: "Konto założone — został profil",
+        title: aktywne ? "Konto studia aktywne" : "Konto założone — został profil",
         body: `<p>Cześć,</p>
-<p>Dziękujemy za zgłoszenie. Konto dla <strong>${escapeHtml(name)}</strong> już istnieje — kliknij poniżej, wejdziesz prosto do panelu, bez hasła.</p>
+<p>Dziękujemy za zgłoszenie. Konto dla <strong>${escapeHtml(name)}</strong> ${aktywne ? "jest już aktywne" : "już istnieje"} — kliknij poniżej, wejdziesz prosto do panelu, bez hasła.</p>
 <p><strong>Zrób teraz dwie rzeczy:</strong></p>
 <ul style="padding-left:18px;margin:8px 0;">
 <li><strong>Uzupełnij profil</strong> — opis, specjalizacje, marki folii i zdjęcia realizacji. To widzi klient przy porównywaniu wycen.</li>
 <li><strong>Ustaw promień działania</strong> — dzięki temu dostajesz tylko zapytania z zasięgu.</li>
 </ul>
-<p><strong>Co dalej:</strong> każde zgłoszenie sprawdzamy ręcznie — oglądamy portfolio. Po weryfikacji aktywujemy konto i zaczynasz dostawać zapytania z okolicy, zwykle w ciągu 24 godzin. Im pełniejszy profil, tym szybciej.</p>
+${
+  aktywne
+    ? "<p><strong>Co dalej:</strong> gdy pojawi się zapytanie z Twojej okolicy, które pasuje do Twoich usług, dostaniesz je mailem.</p>"
+    : "<p><strong>Co dalej:</strong> każde zgłoszenie sprawdzamy ręcznie — oglądamy portfolio. Po weryfikacji aktywujemy konto i zaczynasz dostawać zapytania z okolicy, zwykle w ciągu 24 godzin. Im pełniejszy profil, tym szybciej.</p>"
+}
 <p>Zasady: <strong>zero opłat</strong> za dostęp i za kontakt, a każde zlecenie trafia do <strong>maksymalnie 3 wykonawców</strong>. Wyceniasz tylko to, co Ci pasuje.</p>`,
         ctaUrl: url,
         ctaLabel: "Wejdź do panelu",
@@ -200,7 +224,7 @@ export async function autoOnboardLead(
       }),
       { log: { event: "studio_welcome_auto", recipientRole: "studio", leadId: lead.id } }
     );
-    return { done: true, kind, welcomeSent };
+    return { done: true, kind, welcomeSent, aktywacja, studioId: userId };
   }
 
   // ---- grafik ----

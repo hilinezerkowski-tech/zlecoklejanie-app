@@ -134,6 +134,16 @@ export function dystansKm(a: Punkt, b: Punkt): number {
   return Math.round(2 * R * Math.asin(Math.sqrt(h)));
 }
 
+// Ile km dzieli kod pocztowy w adresie od wpisanej obok miejscowości. Nazwa bywa wspólna dla
+// wielu wsi, więc liczy się najbliższa z nich. null = brak kodu albo nieznana miejscowość.
+export function kmKodOdMiejscowosci(address: string | null | undefined): number | null {
+  const kod = punktZKodu(address);
+  const miasto = miastoZAdresu(address);
+  const kandydaci = miasto ? getIndeks().get(norm(miasto)) ?? [] : [];
+  if (!kod || kandydaci.length === 0) return null;
+  return Math.min(...kandydaci.map((k) => dystansKm(kod, k)));
+}
+
 // Posortuj studia rosnąco wg odległości od miasta zlecenia i dopisz pole odleglosc_km.
 // Pozycja studia: kod pocztowy z adresu (jeśli jest), inaczej nazwa miejscowości.
 // Studia bez rozpoznanego miasta (odleglosc_km = null) lądują na końcu, alfabetycznie.

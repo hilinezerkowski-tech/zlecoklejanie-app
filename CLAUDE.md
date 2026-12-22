@@ -59,6 +59,12 @@ Kontekst biznesowy i zasady: `../CLAUDE.md` (folder nadrzędny). Ten plik = jak 
 - Geo-fallback (Faza 4): promienie z `app_settings.automat_promienie` (domyślnie 50/100/200 km, edycja w `/admin/ustawienia`, walidacja `oczyscPromienie`). Bierzemy najmniejszy promień z kandydatem; gdy w promieniu jest tylko Hiline — szukamy dalej. Użyty promień zapisuje się w `admin_actions.payload.promienKm`. Nie mylić z `PROMIEN_KM` w `catalog-geo.ts` (katalog publiczny).
 - Agent tylko z wyjątkami (Faza 5): z konstrukcji — przypisane zlecenie ma status `assigned`, więc karta „nowe zlecenie” zostaje tylko dla wyjątków i przy WYŁ. przełączniku. „Log automatyzacji” pod kartami w `/admin/agent` (`log-automatyzacji.tsx`, 7 dni z `admin_actions`). Mail poniedziałkowy z Etapu 6 jeszcze nie istnieje — po jego zbudowaniu dopisać linię „N automatycznie, M wyjątków”.
 
+## Automatyczna aktywacja studiów (22.12.2026)
+
+- `src/lib/automation/aktywacja-studia.ts` (`sprobujAktywowac`), reguły bez zależności w `aktywacja-reguly.ts` (kontrola: `node scripts/check-aktywacja.mjs`). Przełącznik `app_settings.auto_aktywacja` w `/admin/ustawienia`, domyślnie WYŁ. Woła go tylko `autoOnboardLead` dla `kind='studio'` — nie grafik, nie wrapper, nie studia już czekające ani uzupełniające profil.
+- Aktywne od razu: kod pocztowy z bazy kodów (do 50 km od podanej miejscowości), poprawny telefon, usługa core, link do prac, brak powtórzeń (telefon, nazwa, Instagram, domena) z innym wykonawcą, także usuniętym. Każdy brak, podejrzenie albo błąd = zostaje `pending`, powód w mailu do admina, karcie agenta i logu automatyzacji.
+- Przy WŁ. `auto_przypisanie` świeżo aktywne studio może dostać najbliższe pasujące zlecenie, zanim ktoś obejrzy jego prace.
+
 ## Powiadomienia — KRYTYCZNE
 
 Wszystkie powiadomienia platformy (nowe zlecenia, rejestracje studiów, zgłoszenia grafików, leady z landingu) muszą trafiać na **`zlecoklejaniepl@gmail.com`**, NIE na `hiline.zerkowski@gmail.com`.
