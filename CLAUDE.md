@@ -38,6 +38,7 @@ Kontekst biznesowy i zasady: `../CLAUDE.md` (folder nadrzędny). Ten plik = jak 
 
 - Każdy mail/SMS do studia lub klienta z akcją = link tokenowy (`src/lib/action-links.ts`, strona `/o/<token>`, HMAC + ważność 7 dni, sekret `ACTION_LINK_SECRET`), nie magic link. Brak sekretu → mail wraca do linku do panelu.
 - Czasy SLA (przypomnienia 4 h / 24 h, wygaśnięcie 48 h roboczych, godziny robocze pn–sob 8–20 Europe/Warsaw) tylko z `src/lib/sla.ts` albo ustawień admina (`app_settings`, klucz `sla`). Tryb testowy: `SLA_TEST=1` (1 h robocza = 1 minuta).
+- Klient po przypisaniu dostaje mail z nazwami wykonawców: `sendClientAssignedEmail` (`src/lib/notify-client-assigned.ts`, treść w `mail-klient-przypisanie.ts`, kontrola `node scripts/check-mail-klienta.mjs`), log `assigned_client`. Woła go `przypiszStudia`; przy automacie `/api/lead-alert`, po autoresponderze. Automatyczna podmiana (cron SLA) nie pisze do klienta.
 - Status przypisania: `declined` = studio odmówiło, `expired` = brak odpowiedzi w terminie, `rejected` = klient wybrał inne studio. Limity: 3 aktywne + 5 łącznie na zlecenie (trigger `check_max_assignments`, 028b).
 - Cron: `/api/cron/sla` co 15 min z pg_cron + pg_net (migracja 029, sekret `CRON_SECRET`). `/api/cron/retencja` domyślnie tylko liczy; usuwa dopiero z `RETENCJA_USUWAJ=1` i `?usun=1`.
 - SMS (`src/lib/sms.ts`, SMSAPI.pl): opcjonalny, brak `SMSAPI_TOKEN` = pomijany. Env: `SMSAPI_TOKEN`, `SMS_SENDER`, `ADMIN_PHONE`.

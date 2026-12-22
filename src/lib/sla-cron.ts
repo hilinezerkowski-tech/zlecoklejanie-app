@@ -124,7 +124,13 @@ export async function przetworzTerminy(admin: SupabaseClient): Promise<WynikSla>
         if (autoPodmiana) {
           const kandydaci = await znajdzKandydatow(admin, w.order);
           if (kandydaci.length > 0) {
-            const r = await przypiszStudia(admin, { orderId: w.order_id, studioIds: [kandydaci[0].id], adminId: null });
+            const r = await przypiszStudia(admin, {
+              orderId: w.order_id,
+              studioIds: [kandydaci[0].id],
+              adminId: null,
+              // Mail o podmianie to osobna treść (kto odpadł, kto wszedł) — jeszcze jej nie ma.
+              powiadomKlienta: false,
+            });
             if (r.ok) wynik.autoPodmiany++;
             await zapiszAkcje(
               admin,

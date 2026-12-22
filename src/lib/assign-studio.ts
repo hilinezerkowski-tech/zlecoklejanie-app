@@ -8,6 +8,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendAssignedEmail } from "@/lib/notify-assigned";
+import { sendClientAssignedEmail } from "@/lib/notify-client-assigned";
 import { labelUslugi, studioPasuje, type Dopasowanie } from "@/lib/uslugi";
 import { dodajGodzinyRobocze, pobierzUstawieniaSla } from "@/lib/sla";
 
@@ -45,7 +46,14 @@ type StudioRow = {
 
 export async function przypiszStudia(
   admin: SupabaseClient,
-  opts: { orderId: string; studioIds: string[]; adminId: string | null; force?: boolean }
+  opts: {
+    orderId: string;
+    studioIds: string[];
+    adminId: string | null;
+    force?: boolean;
+    /** Mail do klienta z listą wykonawców (domyślnie tak). false = wysyła wołający albo świadomie nikt. */
+    powiadomKlienta?: boolean;
+  }
 ): Promise<PrzypisanieWynik> {
   const { orderId, adminId } = opts;
   const studioIds = Array.from(new Set(opts.studioIds));
@@ -149,6 +157,9 @@ export async function przypiszStudia(
     if (out.ok && out.result.status === "sent") wyslane++;
   }
 
+  const mailKlienta =
+    opts.powiadomKlienta === false ? null : await sendClientAssignedEmail(admin, orderId, studioIds);
+
   const nazwy = studioIds.map((id) => rows.find((r) => r.id === id)?.business_name || "studio").join(", ");
   return {
     ok: true,
@@ -156,6 +167,11 @@ export async function przypiszStudia(
     maileWyslane: wyslane,
     message:
       `Przypisano: ${nazwy}. Maile o zleceniu: ${wyslane}/${studioIds.length} wysłane` +
-      (wyslane < studioIds.length ? " — resztę wyślesz ponownie z panelu zlecenia." : "."),
+      (wyslane < studioIds.length ? " — resztę wyślesz ponownie z panelu zlecenia." : ".") +
+      (opts.powiadomKlienta === false
+        ? ""
+        : mailKlienta?.status === "sent"
+          ? " Klient dostał mail z listą wykonawców."
+          : " Mail do klienta NIE wyszedł."),
   };
 }
