@@ -104,7 +104,7 @@ export async function createDesigner(
   let userId: string | undefined;
 
   // 2. Konto auth bez hasla (logowanie magic-linkiem). Role 'designer'
-  //    ustawia trigger handle_new_user na podstawie metadanych.
+  //    ustawia krok 3 — trigger handle_new_user zawsze zaklada 'client' (035).
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email,
     email_confirm: true,

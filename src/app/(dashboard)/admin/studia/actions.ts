@@ -104,7 +104,7 @@ export async function createStudio(
   let userId: string | undefined;
 
   // 2. Utwórz konto auth (bez hasła — logowanie magic-linkiem). Rola 'studio'
-  //    ustawia się sama przez trigger handle_new_user (czyta ją z metadanych).
+  //    ustawia krok 3 — trigger handle_new_user zawsze zakłada 'client' (035).
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email,
     email_confirm: true,

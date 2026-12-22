@@ -32,7 +32,8 @@ function LoginForm() {
 
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      // Konta zakłada admin albo onboarding — logowanie nigdy nie tworzy nowego.
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback`, shouldCreateUser: false },
     });
 
     if (error) {
@@ -42,6 +43,8 @@ function LoginForm() {
         error.message?.includes("email_send_rate_limit")
       ) {
         setError("Poczekaj minutę przed ponownym wysłaniem linku.");
+      } else if (error.code === "otp_disabled" || error.message?.includes("Signups not allowed")) {
+        setError("Nie znaleźliśmy konta z tym adresem. Użyj e-maila podanego w zgłoszeniu.");
       } else {
         setError("Nie udało się wysłać linku. Spróbuj ponownie.");
       }
