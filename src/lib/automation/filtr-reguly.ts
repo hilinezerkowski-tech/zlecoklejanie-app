@@ -39,6 +39,11 @@ function zlyTelefon(raw: string | null | undefined): boolean {
   return false;
 }
 
+/** Telefon wymagany (rejestracja studia): podany i wygląda na numer. */
+export function poprawnyTelefon(raw: string | null | undefined): boolean {
+  return Boolean((raw || "").trim()) && !zlyTelefon(raw);
+}
+
 /**
  * Powody, dla których zgłoszenie wygląda na spam. Pusta lista = brak podejrzeń.
  * `emailOk` liczy wołający (isValidEmail z @/lib/email) — tu bez importów.

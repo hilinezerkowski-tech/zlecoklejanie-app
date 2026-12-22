@@ -186,7 +186,8 @@ export async function POST(req: NextRequest) {
   const leadEmail = isValidEmail(p.email) ? p.email.trim() : null;
 
   // ---- 0. Auto-onboarding wykonawcy (studio / grafik) -------------------
-  // Konto `pending` + welcome mail od razu; aktywacja zostaje reczna
+  // Konto + welcome mail od razu. Studio z kompletem danych od razu `active`, gdy wlaczona
+  // jest automatyczna aktywacja; reszta czeka na reczna
   // (/admin/studia?status=pending). Blad tutaj NIE moze zablokowac alertu.
   let auto: AutoOnboardResult = { done: false };
   try {
@@ -196,7 +197,7 @@ export async function POST(req: NextRequest) {
     auto = { done: false, reason: String(e) };
   }
   if (auto.done) {
-    // Lead zalatwiony — konto czeka w panelu jako "Oczekuje".
+    // Lead zalatwiony — konto jest w panelu (aktywne albo "Oczekuje").
     await admin
       .from("landing_leads")
       .update({ status: "handled", handled_at: new Date().toISOString() })
@@ -237,7 +238,10 @@ export async function POST(req: NextRequest) {
     .join("");
 
   const kindLabel = kindLabels[lead.kind] || lead.kind;
-  const prefiks = ocena.flaga
+  const aktywowano = auto.aktywacja?.stan === "aktywowano";
+  const prefiks = aktywowano
+    ? "[Aktywowano automatycznie] "
+    : ocena.flaga
     ? `[${ETYKIETA_FLAGI[ocena.flaga]}] `
     : automatOk
       ? "[Przypisano automatycznie] "
@@ -268,8 +272,16 @@ export async function POST(req: NextRequest) {
       )}:</strong> ${escapeHtml(ocena.powody.join("; "))}. Automat tego zgloszenia nie przetworzy — karta czeka w agencie.</p>`
     : "";
 
-  const autoNote = flagaNote + automatNote + (auto.done
-    ? `<p style="font-size:14px;margin:0 0 16px;padding:10px 12px;background:#f3f9e3;border-radius:8px;">Konto zalozone automatycznie (status: oczekuje), mail powitalny ${auto.welcomeSent ? "wyslany" : "NIE wyslany — skontaktuj sie recznie"}. Wykonawca nie dostanie zlecen, dopoki nie klikniesz Aktywuj.</p>`
+  const mailNote = `mail powitalny ${auto.welcomeSent ? "wyslany" : "NIE wyslany — skontaktuj sie recznie"}`;
+  const powodyNote =
+    auto.aktywacja?.stan === "do_decyzji"
+      ? `<p style="font-size:14px;margin:0 0 16px;padding:10px 12px;background:#fff4e0;border-radius:8px;"><strong>Nie aktywowano automatycznie:</strong> ${escapeHtml(auto.aktywacja.powody.join("; "))}.</p>`
+      : "";
+
+  const autoNote = flagaNote + automatNote + powodyNote + (aktywowano
+    ? `<p style="font-size:14px;margin:0 0 16px;padding:10px 12px;background:#f3f9e3;border-radius:8px;"><strong>Studio aktywowane automatycznie</strong> (komplet danych), ${mailNote}. Od teraz moze dostawac zlecenia. Nikt nie ogladal prac — jesli cos sie nie zgadza, kliknij Zawies w panelu.</p>`
+    : auto.done
+    ? `<p style="font-size:14px;margin:0 0 16px;padding:10px 12px;background:#f3f9e3;border-radius:8px;">Konto zalozone automatycznie (status: oczekuje), ${mailNote}. Wykonawca nie dostanie zlecen, dopoki nie klikniesz Aktywuj.</p>`
     : auto.reason
     ? `<p style="font-size:14px;margin:0 0 16px;padding:10px 12px;background:#fff4e0;border-radius:8px;">Auto-onboarding pominiety: ${escapeHtml(auto.reason)}. Uzyj przycisku w skrzynce leadow.</p>`
     : "");
@@ -282,12 +294,14 @@ export async function POST(req: NextRequest) {
       ${autoNote}<table style="font-size:14px;line-height:1.5;border-collapse:collapse;">${rows}</table>`,
     ctaUrl: automatOrderId
       ? `${APP_URL}/admin/zlecenia/${automatOrderId}`
+      : aktywowano
+        ? `${APP_URL}/admin/studia/${auto.studioId}`
       : auto.done
         ? `${APP_URL}/admin/${auto.kind === "grafik" ? "graficy" : "studia"}?status=pending`
         : lead.kind === "wykonawca-freelancer"
           ? `${APP_URL}/admin/leady-freelancer`
           : `${APP_URL}/admin/leady?status=new`,
-    ctaLabel: automatOrderId ? "Otworz zlecenie" : auto.done ? "Sprawdz portfolio i aktywuj" : "Otworz skrzynke leadow",
+    ctaLabel: automatOrderId ? "Otworz zlecenie" : aktywowano ? "Obejrzyj profil" : auto.done ? "Sprawdz portfolio i aktywuj" : "Otworz skrzynke leadow",
     footer:
       "Lead klienta zamienisz na zlecenie jednym kliknieciem w panelu. Zglaszajacy dostal juz automatyczne potwierdzenie.",
   });
@@ -347,6 +361,7 @@ export async function POST(req: NextRequest) {
     adminSent,
     replySent,
     autoOnboarded: auto.done,
+    autoAktywacja: auto.aktywacja?.stan ?? null,
     flaga: ocena.flaga,
     automat: automat ? { etap: automat.etap, przypisano: Boolean(automatOk), orderId: automatOrderId } : null,
   });

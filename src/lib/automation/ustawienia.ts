@@ -5,16 +5,28 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 /** Klucz w app_settings: { wlaczona: boolean }. */
 export const KLUCZ_AUTO_PRZYPISANIE = "auto_przypisanie";
 
+/** Klucz w app_settings: { wlaczona: boolean } — aktywacja studia z kompletem danych bez kliknięcia. */
+export const KLUCZ_AUTO_AKTYWACJA = "auto_aktywacja";
+
 /** Klucz w app_settings: { promienie: number[] } — kolejne promienie szukania studiów (Faza 4). */
 export const KLUCZ_PROMIENIE = "automat_promienie";
 
 export const DOMYSLNE_PROMIENIE = [50, 100, 200] as const;
 const MAX_PROMIEN_KM = 500;
 
+async function czyWlaczone(admin: SupabaseClient, klucz: string): Promise<boolean> {
+  const { data } = await admin.from("app_settings").select("value").eq("key", klucz).maybeSingle();
+  return Boolean((data?.value as { wlaczona?: boolean } | null)?.wlaczona);
+}
+
 /** Czy włączone „Automatyczne przypisywanie zleceń”. Brak wiersza / tabeli = WYŁ. */
 export async function czyAutoPrzypisanie(admin: SupabaseClient): Promise<boolean> {
-  const { data } = await admin.from("app_settings").select("value").eq("key", KLUCZ_AUTO_PRZYPISANIE).maybeSingle();
-  return Boolean((data?.value as { wlaczona?: boolean } | null)?.wlaczona);
+  return czyWlaczone(admin, KLUCZ_AUTO_PRZYPISANIE);
+}
+
+/** Czy włączona „Automatyczna aktywacja studiów”. Brak wiersza / tabeli = WYŁ. */
+export async function czyAutoAktywacja(admin: SupabaseClient): Promise<boolean> {
+  return czyWlaczone(admin, KLUCZ_AUTO_AKTYWACJA);
 }
 
 /**

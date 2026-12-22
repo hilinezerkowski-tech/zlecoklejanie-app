@@ -18,6 +18,7 @@ type Wpis = {
     studia?: { nazwa: string; km: number | null }[];
     promienKm?: number | null;
     regula?: string;
+    nazwa?: string;
   } | null;
 };
 
@@ -44,6 +45,8 @@ export default async function LogAutomatyzacji() {
   const wyjatkiAutomatu = wpisy.filter(
     (w) => (w.action === "auto_assign" || w.action === "auto_lead_to_order") && w.result !== "ok"
   ).length;
+  const aktywacje = wpisy.filter((w) => w.action === "auto_aktywacja");
+  const aktywowane = aktywacje.filter((w) => w.result === "ok");
   const filtr = wpisy.filter((w) => w.action.startsWith("flag_")).length;
 
   return (
@@ -104,6 +107,31 @@ export default async function LogAutomatyzacji() {
               );
             })}
           </ul>
+        )}
+
+        {aktywacje.length > 0 && (
+          <div className="mt-5">
+            <p className="mb-3 text-sm text-neutral-600">
+              Nowe studia: <strong className="text-[#3f7a12]">{aktywowane.length}</strong> aktywowanych automatycznie ·{" "}
+              <strong>{aktywacje.length - aktywowane.length}</strong> do ręcznej decyzji
+            </p>
+            <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 bg-white">
+              {aktywacje.map((w, i) => (
+                <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-2 text-sm">
+                  <time className="w-28 shrink-0 text-xs text-neutral-500" dateTime={w.created_at}>
+                    {kiedy(w.created_at)}
+                  </time>
+                  <Link
+                    href={`/admin/studia/${w.entity_id}`}
+                    className="font-medium text-[#2b2b2b] underline-offset-2 hover:underline"
+                  >
+                    {w.payload?.nazwa || "Studio"}
+                  </Link>
+                  <span className="text-neutral-600">{w.result === "ok" ? "aktywowane" : `czeka: ${w.error}`}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </section>

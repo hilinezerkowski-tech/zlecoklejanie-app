@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DOMYSLNE_SLA, scalUstawieniaSla, type UstawieniaSla } from "@/lib/sla";
-import { KLUCZ_AUTO_PRZYPISANIE, KLUCZ_PROMIENIE, oczyscPromienie } from "@/lib/automation/ustawienia";
+import { KLUCZ_AUTO_AKTYWACJA, KLUCZ_AUTO_PRZYPISANIE, KLUCZ_PROMIENIE, oczyscPromienie } from "@/lib/automation/ustawienia";
 import { KLUCZ_PLATNE_WYCENY, KLUCZ_PUNKTY } from "@/lib/punkty";
 
 export type WynikUstawien = { ok: true; message: string } | { ok: false; error: string };
@@ -52,6 +52,16 @@ export async function ustawAutoPrzypisanie(wlaczona: boolean): Promise<WynikUsta
   const auth = await requireAdmin();
   if (!auth.ok) return auth;
   return zapisz(KLUCZ_AUTO_PRZYPISANIE, { wlaczona: Boolean(wlaczona) }, auth.userId);
+}
+
+/**
+ * „Automatyczna aktywacja studiów” — domyślnie WYŁ. Gdy WŁ., nowe studio z kompletem danych
+ * i bez podejrzeń jest aktywne od razu po rejestracji. Nie rusza studiów już czekających.
+ */
+export async function ustawAutoAktywacje(wlaczona: boolean): Promise<WynikUstawien> {
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth;
+  return zapisz(KLUCZ_AUTO_AKTYWACJA, { wlaczona: Boolean(wlaczona) }, auth.userId);
 }
 
 /** Promienie szukania studiów przez automat (Faza 4), np. [50, 100, 200]. */
