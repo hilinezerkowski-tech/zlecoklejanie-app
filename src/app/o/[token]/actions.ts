@@ -100,7 +100,7 @@ export async function wycenZTokenu(
   await admin.from("order_assignments").update({ responded_at: teraz }).eq("id", a.id).is("responded_at", null);
   await admin.from("orders").update({ status: "quoted" }).eq("id", a.order_id).in("status", ["new", "assigned"]);
 
-  await sendQuotedEmail(admin, a.order_id).catch((e) => console.error("[o/wycena] mail klienta:", e));
+  await sendQuotedEmail(admin, a.order_id, a.studio_id).catch((e) => console.error("[o/wycena] mail klienta:", e));
   revalidatePath(`/admin/zlecenia/${a.order_id}`);
   return { ok: true, message: "Wycena wysłana. Klient dostał powiadomienie." };
 }

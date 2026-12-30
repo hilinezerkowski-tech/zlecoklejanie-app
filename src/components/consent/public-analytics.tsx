@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { applyConsent, readConsent, saveConsent, track, type Consent } from "@/lib/analytics";
 
 const btn =
-  "w-[170px] rounded-md border border-brand-lime bg-transparent px-5 py-2.5 text-sm font-semibold text-brand-lime hover:bg-brand-lime/10";
+  "w-[170px] max-sm:w-auto max-sm:flex-1 max-sm:px-2 rounded-md border border-brand-lime bg-transparent px-5 py-2.5 text-sm font-semibold text-brand-lime hover:bg-brand-lime/10";
 
 export function PublicAnalytics() {
   const [open, setOpen] = useState(false);
@@ -50,10 +50,10 @@ export function PublicAnalytics() {
     <div
       role="dialog"
       aria-label="Zgoda na pliki cookie"
-      className="fixed inset-x-0 bottom-0 z-[99999] flex justify-center bg-[rgba(11,16,20,.92)] px-6 py-4 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-[99999] flex justify-center bg-[rgba(11,16,20,.92)] px-6 py-4 max-sm:px-4 max-sm:py-3 backdrop-blur"
     >
-      <div className="flex w-full max-w-[860px] flex-wrap items-center gap-5 max-sm:flex-col max-sm:text-center">
-        <p className="m-0 flex-[1_1_400px] text-sm leading-relaxed text-[#f4f1e9]">
+      <div className="flex w-full max-w-[860px] flex-wrap items-center gap-5 max-sm:gap-3 max-sm:flex-col max-sm:text-center">
+        <p className="m-0 flex-[1_1_400px] max-sm:flex-none text-sm leading-relaxed text-[#f4f1e9]">
           Narzędzi analitycznych (Google&nbsp;Analytics, Microsoft&nbsp;Clarity) używamy wyłącznie za Twoją zgodą —
           bez niej nie ładujemy ich wcale. Możesz zmienić decyzję w każdej chwili („Ustawienia cookies” w stopce).
           Szczegóły:{" "}
@@ -62,7 +62,7 @@ export function PublicAnalytics() {
           </a>
           .
         </p>
-        <div className="flex shrink-0 gap-2.5 max-sm:w-full max-sm:flex-wrap max-sm:justify-center">
+        <div className="flex shrink-0 gap-2.5 max-sm:w-full">
           <button type="button" className={btn} onClick={() => choose("granted")}>
             Akceptuję
           </button>

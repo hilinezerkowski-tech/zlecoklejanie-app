@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_noStore as noStore } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sprawdzToken } from "@/lib/action-links";
 import { signedPhotoUrls } from "@/lib/order-photos";
@@ -56,6 +57,7 @@ export default async function OdpowiedzPage({
   params: { token: string };
   searchParams?: { platnosc?: string };
 }) {
+  noStore(); // bez tego Next zapamiętuje odpowiedzi bazy i strona pokazuje stary status zlecenia
   const t = sprawdzToken(params.token);
   if (!t.ok) {
     return (
@@ -80,17 +82,18 @@ export default async function OdpowiedzPage({
 
   const { data: order } = await admin
     .from("orders")
-    .select("id, service_type, car_brand, car_model, car_year, scope, city, description, photos, created_at")
+    .select("id, service_type, car_brand, car_model, car_year, scope, city, description, photos, created_at, client_id")
     .eq("id", a.order_id)
     .maybeSingle();
   if (!order) return <Komunikat tytul="Nie znaleziono zlecenia" tekst="Zlecenie mogło zostać usunięte." />;
 
-  if (a.status !== "pending") {
+  // Wybrane studio widzi pełne zlecenie i kontakt do klienta (ten sam adres ma w mailu).
+  const wybrane = a.status === "chosen";
+  if (a.status !== "pending" && !wybrane) {
     const opis: Record<string, [string, string]> = {
       quoted: ["Wycena już wysłana", "Dziękujemy — klient dostał Twoją ofertę. Dalszy przebieg zobaczysz w panelu."],
       declined: ["Odmowa zapisana", `Powód: ${labelOdmowy(a.decline_reason)}. Zlecenie przekazaliśmy innemu studiu.`],
       expired: ["Termin minął", "Nie doczekaliśmy się odpowiedzi w terminie, więc zlecenie przekazaliśmy dalej."],
-      chosen: ["Klient wybrał Twoją ofertę", "Kontakt do klienta znajdziesz w panelu studia."],
       rejected: ["Klient wybrał inne studio", "Dziękujemy za wycenę."],
     };
     const [tytul, tekst] = opis[a.status] ?? ["Zlecenie nieaktywne", "Szczegóły w panelu studia."];
@@ -103,6 +106,9 @@ export default async function OdpowiedzPage({
     pobierzSaldo(admin, a.studio_id),
     doladowanieDostepne(admin),
   ]);
+  const { data: klient } = wybrane
+    ? await admin.from("profiles").select("email, phone").eq("id", order.client_id).maybeSingle()
+    : { data: null };
   const auto = [order.car_brand, order.car_model].filter(Boolean).join(" ");
 
   return (
@@ -114,6 +120,23 @@ export default async function OdpowiedzPage({
       <p className="text-brand-chrom mb-6 text-sm">
         {order.city} · dodano {new Date(order.created_at).toLocaleDateString("pl-PL")}
       </p>
+
+      {wybrane && (
+        <div className="bg-brand-lime/5 border border-brand-lime/40 rounded-2xl p-6 mb-6 text-sm">
+          <h2 className="font-semibold mb-2">Klient wybrał Twoją ofertę</h2>
+          <p className="text-brand-chrom mb-3">Odezwij się i ustal termin oraz szczegóły realizacji.</p>
+          {klient?.email && (
+            <a href={`mailto:${klient.email}`} className="block font-semibold text-brand-lime underline break-all">
+              {klient.email}
+            </a>
+          )}
+          {klient?.phone && (
+            <a href={`tel:${klient.phone}`} className="mt-1 block font-semibold text-brand-lime underline">
+              {klient.phone}
+            </a>
+          )}
+        </div>
+      )}
 
       <div className="bg-brand-grafit-light border border-brand-border rounded-2xl p-6 mb-6 space-y-2 text-sm">
         <h2 className="font-semibold mb-2">Szczegóły zapytania</h2>
@@ -139,9 +162,11 @@ export default async function OdpowiedzPage({
           {order.city}
         </p>
         {order.description && <p className="whitespace-pre-wrap pt-1">{order.description}</p>}
-        <p className="text-xs text-brand-chrom pt-2">
-          Dane kontaktowe klienta dostaniesz po tym, jak wybierze Twoją ofertę.
-        </p>
+        {!wybrane && (
+          <p className="text-xs text-brand-chrom pt-2">
+            Dane kontaktowe klienta dostaniesz po tym, jak wybierze Twoją ofertę.
+          </p>
+        )}
       </div>
 
       {fotki.length > 0 && (
@@ -153,12 +178,14 @@ export default async function OdpowiedzPage({
         </div>
       )}
 
-      {searchParams?.platnosc && (
+      {searchParams?.platnosc && !wybrane && (
         <p className="mb-4 rounded-xl border border-brand-lime/30 bg-brand-lime/10 p-4 text-sm">
           Dziękujemy! Punkty dopiszemy, gdy Przelewy24 potwierdzą płatność — zwykle w ciągu minuty. Odśwież stronę.
         </p>
       )}
-      <OdpowiedzForm token={params.token} bezPunktow={!mozeWycenic(platne, saldo)} doladowanie={doladowanie} />
+      {!wybrane && (
+        <OdpowiedzForm token={params.token} bezPunktow={!mozeWycenic(platne, saldo)} doladowanie={doladowanie} />
+      )}
     </Ramka>
   );
 }
