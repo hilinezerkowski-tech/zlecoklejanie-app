@@ -6,6 +6,7 @@ import { sprawdzToken } from "@/lib/action-links";
 import { signedPhotoUrls } from "@/lib/order-photos";
 import { labelUslugi } from "@/lib/uslugi";
 import { labelOdmowy } from "@/lib/odmowa";
+import { MessageThread, type ThreadMessage } from "@/components/ui/message-thread";
 import { OdpowiedzForm } from "./odpowiedz-form";
 import { czyPlatneWyceny, mozeWycenic, pobierzSaldo } from "@/lib/punkty";
 import { doladowanieDostepne } from "@/lib/platnosci";
@@ -82,16 +83,49 @@ export default async function OdpowiedzPage({
 
   const { data: order } = await admin
     .from("orders")
-    .select("id, service_type, car_brand, car_model, car_year, scope, city, description, photos, created_at, client_id")
+    .select("id, service_type, car_brand, car_model, car_year, scope, city, description, photos, created_at, client_id, status")
     .eq("id", a.order_id)
     .maybeSingle();
   if (!order) return <Komunikat tytul="Nie znaleziono zlecenia" tekst="Zlecenie mogło zostać usunięte." />;
 
   // Wybrane studio widzi pełne zlecenie i kontakt do klienta (ten sam adres ma w mailu).
   const wybrane = a.status === "chosen";
+  // Po wycenie studio może pisać z klientem z tego samego linku (bez logowania)
+  const wycenione = a.status === "quoted";
+  const { data: wiadomosci } =
+    wybrane || wycenione
+      ? await admin
+          .from("order_messages")
+          .select("id, sender_role, body, created_at")
+          .eq("order_id", a.order_id)
+          .eq("studio_id", a.studio_id)
+          .order("created_at", { ascending: true })
+      : { data: [] };
+  const rozmowa = (
+    <MessageThread
+      token={params.token}
+      orderId={a.order_id}
+      studioId={a.studio_id}
+      viewer="studio"
+      messages={(wiadomosci ?? []) as ThreadMessage[]}
+      otherPartyName="Klient"
+      canWrite={!["completed", "cancelled"].includes(order.status)}
+      closedNote="Rozmowa zamknięta."
+    />
+  );
+  if (wycenione) {
+    return (
+      <Ramka>
+        <h1 className="text-xl font-bold mb-2">Wycena już wysłana</h1>
+        <p className="text-sm text-brand-chrom mb-6">
+          Klient dostał Twoją ofertę. Możesz do niego napisać tutaj, dostanie powiadomienie e-mailem.
+        </p>
+        <div className="bg-brand-grafit-light border border-brand-border rounded-2xl p-5">{rozmowa}</div>
+      </Ramka>
+    );
+  }
   if (a.status !== "pending" && !wybrane) {
     const opis: Record<string, [string, string]> = {
-      quoted: ["Wycena już wysłana", "Dziękujemy — klient dostał Twoją ofertę. Dalszy przebieg zobaczysz w panelu."],
       declined: ["Odmowa zapisana", `Powód: ${labelOdmowy(a.decline_reason)}. Zlecenie przekazaliśmy innemu studiu.`],
       expired: ["Termin minął", "Nie doczekaliśmy się odpowiedzi w terminie, więc zlecenie przekazaliśmy dalej."],
       rejected: ["Klient wybrał inne studio", "Dziękujemy za wycenę."],
@@ -124,7 +158,7 @@ export default async function OdpowiedzPage({
       {wybrane && (
         <div className="bg-brand-lime/5 border border-brand-lime/40 rounded-2xl p-6 mb-6 text-sm">
           <h2 className="font-semibold mb-2">Klient wybrał Twoją ofertę</h2>
-          <p className="text-brand-chrom mb-3">Odezwij się i ustal termin oraz szczegóły realizacji.</p>
+          <p className="text-brand-chrom mb-3">Napisz do klienta poniżej i ustal termin oraz szczegóły. Dostanie powiadomienie e-mailem.</p>
           {klient?.email && (
             <a href={`mailto:${klient.email}`} className="block font-semibold text-brand-lime underline break-all">
               {klient.email}
@@ -135,6 +169,7 @@ export default async function OdpowiedzPage({
               {klient.phone}
             </a>
           )}
+          {rozmowa}
         </div>
       )}
 

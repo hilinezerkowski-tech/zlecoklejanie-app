@@ -5,10 +5,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sprawdzTokenKlienta } from "@/lib/action-links";
 import { formatCeny, formatDni } from "@/lib/mail-oferta";
 import { labelUslugi } from "@/lib/uslugi";
+import { MessageThread, type ThreadMessage } from "@/components/ui/message-thread";
 import { WybierzButton } from "./wybierz-button";
 
 // Oferty jednego zlecenia z linku w mailu „Nowa oferta”. Link może trafić w cudze ręce, więc
 // strona NIE pokazuje opisu (bywa w nim telefon), zdjęć, e-maila klienta ani kontaktu do studia.
+// Pokazuje rozmowy ze studiami, żeby klient mógł odpisać bez logowania.
 export const metadata: Metadata = {
   title: "Oferty na Twoje zlecenie — ZlecOklejanie.pl",
   robots: { index: false, follow: false },
@@ -77,14 +79,40 @@ export default async function OfertyKlientaPage({ params }: { params: { token: s
     : { data: [] };
   const studio = new Map((studios ?? []).map((s) => [s.id, s]));
 
+  const { data: wiadomosci } = await admin
+    .from("order_messages")
+    .select("id, studio_id, sender_role, body, created_at")
+    .eq("order_id", order.id)
+    .order("created_at", { ascending: true });
+  const rozmowa = (studioId: string) =>
+    (wiadomosci ?? [])
+      .filter((m) => m.studio_id === studioId)
+      .map(({ id, sender_role, body, created_at }) => ({ id, sender_role, body, created_at })) as ThreadMessage[];
+
   if (order.status === "chosen" || order.status === "completed") {
     const wybrana = (quotes ?? []).find((q) => q.id === order.chosen_quote_id);
     const nazwa = (wybrana && studio.get(wybrana.studio_id)?.business_name) || "wybrane studio";
     return (
-      <Komunikat
-        tytul={`Wybrane studio: ${nazwa}`}
-        tekst="Kontakt do studia wysłaliśmy na Twój e-mail. Studio dostało też Twój adres i może odezwać się pierwsze."
-      />
+      <Ramka>
+        <h1 className="text-xl font-bold mb-2">Wybrane studio: {nazwa}</h1>
+        <p className="text-sm text-brand-chrom mb-6">
+          Napisz do studia tutaj, dostanie powiadomienie e-mailem. Kontakt do studia wysłaliśmy też na Twój e-mail.
+        </p>
+        {wybrana && (
+          <div className="bg-brand-grafit-light border border-brand-border rounded-2xl p-5">
+            <MessageThread
+              token={params.token}
+              orderId={order.id}
+              studioId={wybrana.studio_id}
+              viewer="client"
+              messages={rozmowa(wybrana.studio_id)}
+              otherPartyName={nazwa}
+              canWrite={order.status === "chosen"}
+              closedNote="Zlecenie zakończone, rozmowa zamknięta."
+            />
+          </div>
+        )}
+      </Ramka>
     );
   }
 
@@ -127,6 +155,15 @@ export default async function OfertyKlientaPage({ params }: { params: { token: s
               <div className="mt-4">
                 <WybierzButton token={params.token} quoteId={q.id} studio={s.business_name} />
               </div>
+              <MessageThread
+                token={params.token}
+                orderId={order.id}
+                studioId={q.studio_id}
+                viewer="client"
+                messages={rozmowa(q.studio_id)}
+                otherPartyName={s.business_name}
+                canWrite
+              />
             </div>
           );
         })}
@@ -135,13 +172,6 @@ export default async function OfertyKlientaPage({ params }: { params: { token: s
       <p className="mt-6 text-xs text-brand-chrom">
         To wstępne wyceny, ostateczną cenę studio poda po obejrzeniu auta. Umowę zawierasz z wykonawcą — on odpowiada za
         wykonanie, cenę i reklamacje.
-      </p>
-      <p className="mt-3 text-sm text-brand-chrom">
-        Chcesz najpierw o coś zapytać studio?{" "}
-        <Link href="/login" className="text-brand-lime underline">
-          Zaloguj się
-        </Link>{" "}
-        i napisz do niego w zleceniu.
       </p>
     </Ramka>
   );
