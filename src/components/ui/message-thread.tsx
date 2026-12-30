@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { sendOrderMessage } from "@/app/actions/messages";
+import { sendMessageFromLink } from "@/app/actions/messages-link";
 import { sendOrderDesignerMessage } from "@/app/actions/designer-messages";
 
 export type ThreadMessage = {
@@ -30,6 +31,7 @@ export function MessageThread({
   otherPartyName,
   closedNote,
   track = "studio",
+  token,
 }: {
   orderId: string;
   /** Druga strona rozmowy: id studia albo id grafika (zależnie od `track`). */
@@ -40,6 +42,8 @@ export function MessageThread({
   otherPartyName: string;
   closedNote?: string;
   track?: ThreadTrack;
+  /** Token z linku /k lub /o: wysyłka bez logowania. */
+  token?: string;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
@@ -68,8 +72,9 @@ export function MessageThread({
     if (!body || pending) return;
     setError(null);
     startTransition(async () => {
-      const res =
-        track === "designer"
+      const res = token
+        ? await sendMessageFromLink(token, studioId, body)
+        : track === "designer"
           ? await sendOrderDesignerMessage(orderId, studioId, body)
           : await sendOrderMessage(orderId, studioId, body);
       if (res.ok) {
@@ -92,7 +97,7 @@ export function MessageThread({
       {/* Informacja o zapisie rozmów (zasada przejrzystości). Okres przechowywania dopisać po decyzji
           właściciela portalu — do tego czasu zdania o okresie celowo nie ma (bez placeholdera na produkcji). */}
       <p className="text-[11px] text-brand-chrom/70 mb-3">
-        Wiadomości są zapisywane. Administrator może je przeczytać przy zgłoszeniu, sporze lub podejrzeniu nadużycia.
+        Wiadomości są zapisywane. Administrator portalu ma do nich wgląd: sprawdza, czy zlecenie zostało zrealizowane, i przeciwdziała nadużyciom.
       </p>
 
       {messages.length > 0 ? (
@@ -132,7 +137,7 @@ export function MessageThread({
       ) : (
         <p className="text-sm text-brand-chrom mb-3">
           {canWrite
-            ? "Masz pytania do oferty? Napisz tutaj — odpowiedź też pojawi się w panelu."
+            ? "Masz pytania do oferty? Napisz tutaj — odpowiedź też pojawi się tutaj."
             : "Brak wiadomości."}
         </p>
       )}

@@ -27,8 +27,8 @@ export function trescMailaOferty(zlecenie: string, o: OfertaDoMaila) {
       <p style="font-size:22px;font-weight:800;margin:12px 0 4px;">${formatCeny(o.cenaMin, o.cenaMax)}</p>
       ${o.dni !== null ? `<p style="margin:0 0 12px;">Czas realizacji: ${formatDni(o.dni)}</p>` : ""}
       <p>To wstępna wycena. Ostateczną cenę studio poda po obejrzeniu auta.</p>
-      <p>Pod przyciskiem zobaczysz wszystkie oferty do tego zlecenia i wybierzesz studio. Nie musisz się logować.</p>`,
+      <p>Pod przyciskiem zobaczysz wszystkie oferty do tego zlecenia, napiszesz do studia i wybierzesz ofertę. Nie musisz się logować.</p>`,
     footer:
-      "Link działa 7 dni i można go otwierać wiele razy. Kto go ma, może zobaczyć oferty i wybrać studio, więc nie przesyłaj go dalej.",
+      "Link działa 7 dni i można go otwierać wiele razy. Kto go ma, może zobaczyć oferty i rozmowy oraz wybrać studio, więc nie przesyłaj go dalej.",
   };
 }

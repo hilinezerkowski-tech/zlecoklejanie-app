@@ -171,6 +171,16 @@ export default async function ZleceniaPage({
                       {chat[order.id] ? (
                         <>
                           💬 {chat[order.id].count}
+                          <span className="block text-brand-chrom/60">
+                            ostatnia:{" "}
+                            {new Date(chat[order.id].lastAt).toLocaleString("pl-PL", {
+                              timeZone: "Europe/Warsaw",
+                              day: "numeric",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
                           {!["completed", "cancelled"].includes(order.status) && (
                             <span className="block text-brand-chrom/60">
                               czeka:{" "}
