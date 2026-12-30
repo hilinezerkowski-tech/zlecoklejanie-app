@@ -1,23 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { APP_URL, sendEmail } from "@/lib/email";
+import { APP_URL, emailLayout, sendEmail } from "@/lib/email";
+import { linkOfertKlienta } from "@/lib/action-links";
+import { trescMailaOferty } from "@/lib/mail-oferta";
 
 /**
- * Mail „Nowa oferta na Twoje zlecenie” do klienta + magic link do panelu klienta.
+ * Mail „Nowa oferta na Twoje zlecenie” do klienta + link do ofert (/k/<token>).
  * Jedno miejsce dla dwóch ścieżek: wycena z panelu studia (POST /api/notify, type "quoted")
  * i wycena z linku tokenowego /o/<token> (src/app/o/[token]/actions.ts).
  */
-
-function layout(title: string, body: string, ctaUrl: string, ctaLabel: string) {
-  return `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1a1a1a;">
-    <p style="font-size:20px;font-weight:800;margin:0 0 16px;">zlec<span style="color:#a3c644;">oklejanie</span>.pl</p>
-    <h2 style="font-size:18px;margin:0 0 12px;">${title}</h2>
-    <div style="font-size:14px;line-height:1.6;">${body}</div>
-    <p style="margin:24px 0;">
-      <a href="${ctaUrl}" style="background:#c6f232;color:#1a1a1a;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700;">${ctaLabel}</a>
-    </p>
-    <p style="font-size:12px;color:#888;">Logowanie bez hasla — na stronie logowania podaj swoj e-mail, wyslemy link.</p>
-  </div>`;
-}
 
 // Magic-link do panelu klienta: klient bez hasla wchodzi jednym kliknieciem.
 // generateLink zwraca hashed_token wymieniany na sesje w /auth/confirm; wygasa
@@ -39,7 +29,8 @@ export async function clientMagicLink(admin: SupabaseClient, email: string, next
   return `${APP_URL}${nextPath}`;
 }
 
-export async function sendQuotedEmail(admin: SupabaseClient, orderId: string): Promise<void> {
+/** studioId = kto właśnie wysłał wycenę (nazwa, cena i czas trafiają do maila). */
+export async function sendQuotedEmail(admin: SupabaseClient, orderId: string, studioId: string): Promise<void> {
   const { data: order } = await admin
     .from("orders")
     .select("id, car_brand, car_model, city, client_id")
@@ -50,18 +41,39 @@ export async function sendQuotedEmail(admin: SupabaseClient, orderId: string): P
   const carPart = [order.car_brand, order.car_model].filter(Boolean).join(" ");
   const orderLabel = carPart ? `${carPart} — ${order.city}` : `${order.city}`;
 
-  const { data: client } = await admin.from("profiles").select("email").eq("id", order.client_id).single();
-  if (!client?.email) return;
+  const [{ data: client }, { data: quote }, { data: studio }] = await Promise.all([
+    admin.from("profiles").select("email").eq("id", order.client_id).single(),
+    admin
+      .from("quotes")
+      .select("price_min, price_max, estimated_days")
+      .eq("order_id", orderId)
+      .eq("studio_id", studioId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    admin.from("studios").select("business_name").eq("id", studioId).maybeSingle(),
+  ]);
+  if (!client?.email || !quote) return;
+
+  // Link tokenowy (7 dni, wielokrotny, tylko to zlecenie). Brak sekretu → stary link logujący.
+  const link =
+    linkOfertKlienta(order.id) ?? (await clientMagicLink(admin, client.email, `/klient/zlecenia/${order.id}`));
+  const mail = trescMailaOferty(orderLabel, {
+    studio: studio?.business_name ?? null,
+    cenaMin: quote.price_min,
+    cenaMax: quote.price_max,
+    dni: quote.estimated_days,
+  });
   await sendEmail(
     client.email,
-    `Nowa oferta na Twoje zlecenie: ${orderLabel}`,
-    layout(
-      "Masz nowa oferte od studia",
-      `<p>Jedno ze studiow wycenilo Twoje zlecenie <strong>${orderLabel}</strong>.</p>
-             <p>Porownaj oferty i wybierz studio, ktore najbardziej Ci odpowiada.</p>`,
-      await clientMagicLink(admin, client.email, `/klient/zlecenia/${order.id}`),
-      "Zobacz oferty"
-    ),
+    mail.subject,
+    emailLayout({
+      title: mail.title,
+      body: mail.body,
+      ctaUrl: link,
+      ctaLabel: "Zobacz ofertę",
+      footer: mail.footer,
+    }),
     { log: { event: "quoted", recipientRole: "client", orderId: order.id } }
   );
 }

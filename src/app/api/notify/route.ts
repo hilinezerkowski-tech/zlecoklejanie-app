@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { APP_URL, sendEmail } from "@/lib/email";
 import { sendAssignedEmail } from "@/lib/notify-assigned";
-import { clientMagicLink, sendQuotedEmail } from "@/lib/notify-quoted";
+import { sendQuotedEmail } from "@/lib/notify-quoted";
+import { sendChosenEmails } from "@/lib/notify-chosen";
 
 /**
  * Powiadomienia e-mail (Resend) po kluczowych akcjach marketplace'u.
@@ -16,20 +16,6 @@ import { clientMagicLink, sendQuotedEmail } from "@/lib/notify-quoted";
  * - Brak RESEND_API_KEY => cichy skip (feature-flag przez env), zeby build
  *   i akcje dzialaly takze bez skonfigurowanego klucza.
  */
-
-// Wysylka + zapis do historii powiadomien (email_log) — wspolna warstwa.
-// Adres aplikacji — z env (ten sam, ktorego uzywa magic link).
-function layout(title: string, body: string, ctaUrl: string, ctaLabel: string) {
-  return `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#1a1a1a;">
-    <p style="font-size:20px;font-weight:800;margin:0 0 16px;">zlec<span style="color:#a3c644;">oklejanie</span>.pl</p>
-    <h2 style="font-size:18px;margin:0 0 12px;">${title}</h2>
-    <div style="font-size:14px;line-height:1.6;">${body}</div>
-    <p style="margin:24px 0;">
-      <a href="${ctaUrl}" style="background:#c6f232;color:#1a1a1a;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:700;">${ctaLabel}</a>
-    </p>
-    <p style="font-size:12px;color:#888;">Logowanie bez hasla — na stronie logowania podaj swoj e-mail, wyslemy link.</p>
-  </div>`;
-}
 
 export async function POST(req: NextRequest) {
   // Autoryzacja: tylko zalogowani uzytkownicy aplikacji
@@ -57,7 +43,7 @@ export async function POST(req: NextRequest) {
   // Dane zlecenia + klient
   const { data: order } = await admin
     .from("orders")
-    .select("id, service_type, car_brand, car_model, city, client_id")
+    .select("id, car_brand, car_model, city, client_id")
     .eq("id", orderId)
     .single();
   if (!order) {
@@ -96,10 +82,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "forbidden" }, { status: 403 });
     }
   }
-  // Null-safe: zlecenia bez danych auta (np. sama grafika) nie moga
-  // generowac tematow typu "null null — Warszawa"
-  const carPart = [order.car_brand, order.car_model].filter(Boolean).join(" ");
-  const orderLabel = carPart ? `${carPart} — ${order.city}` : `${order.city}`;
 
   try {
     if (type === "assigned") {
@@ -123,66 +105,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (type === "quoted") {
-      // Mail do klienta o nowej ofercie (wspólny helper z linkiem tokenowym /o/<token>)
-      await sendQuotedEmail(admin, order.id);
+      // Mail do klienta o nowej ofercie (wspólny helper z linkiem do ofert /k/<token>)
+      await sendQuotedEmail(admin, order.id, user.id);
     }
 
     if (type === "chosen") {
-      // Maile do wybranego studia (z kontaktem do klienta) i do klienta (z kontaktem do studia)
-      const { data: quote } = await admin
-        .from("quotes")
-        .select("studio_id")
-        .eq("order_id", orderId)
-        .eq("status", "chosen")
-        .limit(1)
-        .single();
-      const { data: client } = await admin
-        .from("profiles")
-        .select("email")
-        .eq("id", order.client_id)
-        .single();
-      if (quote) {
-        const { data: studio } = await admin
-          .from("studios")
-          .select("business_name")
-          .eq("id", quote.studio_id)
-          .single();
-        const { data: studioProfile } = await admin
-          .from("profiles")
-          .select("email, phone")
-          .eq("id", quote.studio_id)
-          .single();
-        if (studioProfile?.email) {
-          await sendEmail(
-            studioProfile.email,
-            `Klient wybral Twoja oferte! ${orderLabel}`,
-            layout(
-              "Gratulacje — klient wybral Twoje studio",
-              `<p>Zlecenie: <strong>${orderLabel}</strong>.</p>
-               <p>Kontakt do klienta: <strong>${client?.email ?? "w panelu"}</strong>.</p>
-               <p>Skontaktuj sie, ustal termin i szczegoly realizacji.</p>`,
-              `${APP_URL}/studio/zlecenia/${order.id}`,
-              "Zobacz szczegoly"
-            ),
-            { log: { event: "chosen_studio", recipientRole: "studio", orderId: order.id } }
-          );
-        }
-        if (client?.email && studioProfile) {
-          await sendEmail(
-            client.email,
-            `Potwierdzenie wyboru studia: ${orderLabel}`,
-            layout(
-              "Wybrales studio — co dalej?",
-              `<p>Twoje zlecenie <strong>${orderLabel}</strong> trafilo do: <strong>${studio?.business_name ?? "wybrane studio"}</strong>.</p>
-               <p>Kontakt do studia: <strong>${studioProfile.email}</strong>${studioProfile.phone ? ` / ${studioProfile.phone}` : ""}.</p>
-               <p>Studio rowniez dostalo Twoj kontakt i moze odezwac sie pierwsze.</p>`,
-              await clientMagicLink(admin, client.email, `/klient/zlecenia/${order.id}`),
-              "Zobacz zlecenie"
-            ),
-            { log: { event: "chosen_client", recipientRole: "client", orderId: order.id } }
-          );
-        }
-      }
+      await sendChosenEmails(admin, order);
     }
   } catch (e) {
     console.error("[notify] send failed:", e);
