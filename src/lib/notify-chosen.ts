@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { APP_URL, sendEmail } from "@/lib/email";
+import { APP_URL, emailLayout, escapeHtml, sendEmail } from "@/lib/email";
+import { linkAkcji } from "@/lib/action-links";
 import { clientMagicLink } from "@/lib/notify-quoted";
 
 /**
@@ -54,17 +55,28 @@ export async function sendChosenEmails(admin: SupabaseClient, order: Zlecenie): 
       .eq("id", quote.studio_id)
       .single();
     if (studioProfile?.email) {
+      // Link tokenowy do zlecenia z kontaktem do klienta; brak sekretu albo przypisania → panel (logowanie)
+      const { data: przypisanie } = await admin
+        .from("order_assignments")
+        .select("id")
+        .eq("order_id", order.id)
+        .eq("studio_id", quote.studio_id)
+        .maybeSingle();
+      const link = przypisanie ? linkAkcji(przypisanie.id) : null;
       await sendEmail(
         studioProfile.email,
-        `Klient wybral Twoja oferte! ${orderLabel}`,
-        layout(
-          "Gratulacje — klient wybral Twoje studio",
-          `<p>Zlecenie: <strong>${orderLabel}</strong>.</p>
-           <p>Kontakt do klienta: <strong>${client?.email ?? "w panelu"}</strong>.</p>
-           <p>Skontaktuj sie, ustal termin i szczegoly realizacji.</p>`,
-          `${APP_URL}/studio/zlecenia/${order.id}`,
-          "Zobacz szczegoly"
-        ),
+        `Klient wybrał Twoją ofertę: ${orderLabel}`,
+        emailLayout({
+          title: "Klient wybrał Twoje studio",
+          body: `<p>Zlecenie: <strong>${escapeHtml(orderLabel)}</strong>.</p>
+           <p>Kontakt do klienta: <strong>${escapeHtml(client?.email ?? "w panelu")}</strong>.</p>
+           <p>Odezwij się do klienta i ustal termin oraz szczegóły realizacji.</p>`,
+          ctaUrl: link ?? `${APP_URL}/studio/zlecenia/${order.id}`,
+          ctaLabel: "Zobacz szczegóły",
+          footer: link
+            ? "Link działa 7 dni i nie wymaga logowania. Pokazuje dane klienta, więc nie przesyłaj go dalej."
+            : "Logowanie bez hasła: na stronie logowania podaj swój e-mail, wyślemy link.",
+        }),
         { log: { event: "chosen_studio", recipientRole: "studio", orderId: order.id } }
       );
     }
