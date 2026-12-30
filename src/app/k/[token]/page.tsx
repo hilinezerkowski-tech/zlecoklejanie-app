@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_noStore as noStore } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sprawdzTokenKlienta } from "@/lib/action-links";
 import { formatCeny, formatDni } from "@/lib/mail-oferta";
@@ -41,6 +42,7 @@ function Komunikat({ tytul, tekst }: { tytul: string; tekst: string }) {
 }
 
 export default async function OfertyKlientaPage({ params }: { params: { token: string } }) {
+  noStore(); // bez tego Next zapamiętuje odpowiedzi bazy i strona pokazuje stary status zlecenia
   const t = sprawdzTokenKlienta(params.token);
   if (!t.ok) {
     return t.powod === "wygasl" ? (

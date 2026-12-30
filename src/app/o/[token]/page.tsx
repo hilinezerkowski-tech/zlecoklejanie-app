@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { unstable_noStore as noStore } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sprawdzToken } from "@/lib/action-links";
 import { signedPhotoUrls } from "@/lib/order-photos";
@@ -56,6 +57,7 @@ export default async function OdpowiedzPage({
   params: { token: string };
   searchParams?: { platnosc?: string };
 }) {
+  noStore(); // bez tego Next zapamiętuje odpowiedzi bazy i strona pokazuje stary status zlecenia
   const t = sprawdzToken(params.token);
   if (!t.ok) {
     return (
